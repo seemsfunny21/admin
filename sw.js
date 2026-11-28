@@ -1,0 +1,3 @@
+self.addEventListener("install",e=>e.waitUntil(self.skipWaiting()));self.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));
+self.addEventListener("push",e=>{let p={};try{p=e.data?.json()||{}}catch{}e.waitUntil(self.registration.showNotification(p.title||"Διαχείριση συστήματος",{body:p.body||"Έλεγξε το εβδομαδιαίο Backup.",tag:p.tag||"admin-backup",icon:"/admin/icon.svg",data:{url:"/admin/"}}))});
+self.addEventListener("notificationclick",e=>{e.notification.close();e.waitUntil((async()=>{const target=new URL("/admin/",self.location.origin).href;for(const c of await self.clients.matchAll({type:"window",includeUncontrolled:true})){if(c.url.startsWith(target)){await c.focus();return}}await self.clients.openWindow(target)})())});
