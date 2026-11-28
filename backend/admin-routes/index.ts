@@ -24,7 +24,7 @@ Deno.serve(async req=>{
   let b;try{b=JSON.parse(raw)}catch{return reply({error:"Μη έγκυρο αίτημα."},400)}
   if(!b||typeof b!=="object"||Array.isArray(b))return reply({error:"Μη έγκυρο αίτημα."},400);
   if(b.action==="state"){
-   const today=day();const [routes,drivers,rows]=await Promise.all([db("dromologia_routes?select=code,name,sort_order,is_active&order=sort_order.asc"),db("dromologia_drivers?select=id,name,sort_order,is_active&order=sort_order.asc"),db("dromologia_runs?select="+runFields+"&service_date=eq."+today+"&order=departure_at.asc")]);
+   const today=day();const [routes,drivers,rows]=await Promise.all([db("dromologia_routes?select=code,name,sort_order,active&order=sort_order.asc"),db("dromologia_drivers?select=id,name,is_active&order=name.asc"),db("dromologia_runs?select="+runFields+"&service_date=eq."+today+"&order=departure_at.asc")]);
    return reply({today,routes,drivers,rows});
   }
   if(b.action==="history"){
@@ -33,8 +33,8 @@ Deno.serve(async req=>{
    return reply({rows});
   }
   if(b.action==="audit"){
-   if(!uid(b.run_id))return reply({error:"Μη έγκυρη καταχώριση."},400);
-   const rows=await db("dromologia_audit?select=id,action,old_value,new_value,reason,created_at&run_id=eq."+b.run_id+"&order=created_at.desc&limit=100");
+   if((b.run_id!=null&&!uid(b.run_id))||!Number.isSafeInteger(b.offset??0)||(b.offset??0)<0||(b.offset??0)>25000)return reply({error:"Μη έγκυρη καταχώριση."},400);
+   const rows=await db("dromologia_audit?select=id,run_id,action,old_value,new_value,reason,created_at"+(b.run_id?"&run_id=eq."+b.run_id:"")+"&order=created_at.desc,id.desc&limit=100&offset="+(b.offset??0));
    return reply({rows});
   }
   if(b.action==="correct"||b.action==="remove"){
