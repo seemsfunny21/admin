@@ -14,10 +14,10 @@ function endpointValid(v:unknown):v is string{if(typeof v!=="string"||v.length>1
 const keyValid=(v:unknown,min:number,max:number)=>typeof v==="string"&&v.length>=min&&v.length<=max&&/^[A-Za-z0-9_-]+$/.test(v);
 async function send(d:any,test=false,healthBody?:string){const app=await server();await app.subscribe({endpoint:d.endpoint,keys:{p256dh:d.p256dh,auth:d.auth}}).pushTextMessage(JSON.stringify({title:"Διαχείριση συστήματος",body:healthBody|| (test?"Η δοκιμαστική ειδοποίηση του Admin λειτουργεί.":"Εκκρεμεί το εβδομαδιαίο Backup. Κράτησε τα αντίγραφα στον υπολογιστή και επιβεβαίωσέ τα στο Admin."),tag:healthBody?"admin-system-health":test?"admin-test":"admin-weekly-backup",url:ORIGIN+"/admin/"}),{ttl:3600})}
 async function receipt(){const r=await db.rpc("system_backup_receipt",{p_confirm:false});if(r.error)throw r.error;return r.data}
-async function sendNativeFcm(cronToken:string,body:string,tag:string,deliveryKey:string){
+async function sendNativeFcm(cronToken:string,body:string,tag:string,deliveryKey:string,kind:"backup"|"health"){
  const response=await fetch("https://zrbmsziipzabnniqcpav.supabase.co/functions/v1/voltes-fcm",{
   method:"POST",headers:{"Content-Type":"application/json","x-admin-backup-cron":cronToken},
-  body:JSON.stringify({action:"sendAdminBackup",body,tag,deliveryKey}),signal:AbortSignal.timeout(10000)
+  body:JSON.stringify({action:"sendAdminBackup",body,tag,deliveryKey,kind}),signal:AbortSignal.timeout(10000)
  });
  const result=await response.json().catch(()=>({}));
  if(!response.ok||result.ok!==true)throw new Error("Native Admin FCM failed ("+response.status+"): "+String(result.error||"unknown"));
@@ -34,7 +34,7 @@ async function dispatch(req:Request){const key=await secret("admin-backup-cron")
  }
  let nativeSent=0,nativeFailed=0;
  try{
-  const native=await sendNativeFcm(key.token,"Εκκρεμεί το εβδομαδιαίο Backup. Κράτησε τα αντίγραφα στον υπολογιστή και επιβεβαίωσέ τα στο Admin.","admin-weekly-backup","backup-"+status.sunday+"-"+hour);
+  const native=await sendNativeFcm(key.token,"Εκκρεμεί το εβδομαδιαίο Backup. Κράτησε τα αντίγραφα στον υπολογιστή και επιβεβαίωσέ τα στο Admin.","admin-weekly-backup","backup-"+status.sunday+"-"+hour,"backup");
   nativeSent=Number(native.sent||0);nativeFailed=Number(native.failed||0);
  }catch(e){nativeFailed++;console.error("Native Admin backup dispatch failed",String(e).slice(0,250));}
  return reply({ok:true,sent,failed,nativeSent,nativeFailed});
@@ -65,7 +65,7 @@ async function healthDispatch(req:Request){
  }
  let nativeSent=0,nativeFailed=0;
  try{
-  const native=await sendNativeFcm(key.token,("Χρειάζεται έλεγχος: "+issues.slice(0,3).join(" · ")+". Άνοιξε το Admin.").slice(0,250),"admin-system-health","health-"+day);
+  const native=await sendNativeFcm(key.token,("Χρειάζεται έλεγχος: "+issues.slice(0,3).join(" · ")+". Άνοιξε το Admin.").slice(0,250),"admin-system-health","health-"+day,"health");
   nativeSent=Number(native.sent||0);nativeFailed=Number(native.failed||0);
  }catch(e){nativeFailed++;console.error("Native Admin health FCM failed",String(e).slice(0,250));}
  return reply({ok:true,issues:issues.length,sent,failed,nativeSent,nativeFailed});
